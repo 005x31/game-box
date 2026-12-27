@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아기 숫자 놀이 상자</title>
+<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열다섯 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익힌다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 유아 학습 게임, 아기 두뇌 놀이.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* 배치: 모눈종이 공책 위의 큰 그림 카드. 놀이 화면 = 위에 한 줄 안내(어른용), 가운데 큰 그림, 아래 큰 버튼. */
+:root{
+  --paper:#eef2f7; --card:#ffffff; --ink:#1b2a4a; --line:#c9d3e3;
+  --accent:#ffcf33; --on-accent:#1b2a4a; --good:#1f9d6b;
+  --display:"Jua","Malgun Gothic",sans-serif; --body:"Gowun Dodum","Malgun Gothic",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#131a2b; --card:#1e2740; --ink:#e8edf7; --line:#33405f; --good:#3fc48e; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#131a2b; --card:#1e2740; --ink:#e8edf7; --line:#33405f; --good:#3fc48e; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:18px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:28px 28px;display:flex;flex-direction:column;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 20px;background:var(--paper);border-bottom:2px solid var(--ink)}
+h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;flex:1}
+h1 mark{background:var(--accent);color:var(--on-accent);padding:0 .25em;border-radius:4px}
+button{font:inherit;color:inherit;cursor:pointer;border:3px solid var(--ink);border-radius:18px;background:var(--card);padding:0}
+button:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+.plain{padding:8px 14px;font-family:var(--display);border-width:2px;border-radius:10px}
+main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;align-items:center;gap:18px}
+#menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;width:100%;max-width:1000px}
+.game{padding:18px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:5px 5px 0 var(--ink)}
+.game i{font-style:normal;font-size:4.5rem;line-height:1.1}
+.game b{font-family:var(--display);font-weight:400;font-size:1.6rem}
+.tag{font-size:.8rem;padding:2px 10px;border-radius:99px;border:2px solid var(--ink)}
+.tag.num{background:var(--accent);color:var(--on-accent)}
+.ask{margin:0;text-align:center;font-family:var(--display);font-size:1.4rem}
+.q{font-family:var(--display);font-size:clamp(4rem,18vmin,8rem);line-height:1;font-variant-numeric:tabular-nums}
+.field{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;max-width:900px}
+.field button,.choices button{width:clamp(84px,22vmin,170px);aspect-ratio:1;font-family:var(--display);
+  font-size:clamp(2.6rem,12vmin,5.5rem);line-height:1;box-shadow:4px 4px 0 var(--ink);transition:transform .1s}
+.field button:active,.choices button:active{transform:scale(.93)}
+.choices{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.choices button{background:var(--accent);color:var(--on-accent)}
+.pic:disabled{opacity:.45;border-style:dashed;box-shadow:none;color:inherit}
+.field .balloon{background:var(--c);border-radius:50%/45% 45% 55% 55%;aspect-ratio:4/5}
+.off{visibility:hidden}
+.back{background:var(--accent)!important;color:var(--on-accent)}
+.done,.right{background:var(--good)!important;color:#fff!important}
+.shape{color:var(--c)}
+.wobble{animation:wobble .35s}
+@keyframes wobble{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.cheer{position:fixed;inset:0;display:grid;place-items:center;font-size:min(50vmin,18rem);line-height:1;animation:pop .5s}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+.row{display:flex;gap:10px}
+.opts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.opts button{min-width:clamp(110px,26vmin,200px);min-height:clamp(110px,26vmin,200px);padding:10px;font-family:var(--display);
+  font-size:clamp(2.6rem,11vmin,5rem);line-height:1.1;box-shadow:4px 4px 0 var(--ink)}
+.opts button:active{transform:scale(.95)}
+.opts i,.q i{font-style:normal}
+.dot{display:block;width:1.3em;height:1.3em;border-radius:50%;margin:auto;border:3px solid var(--ink)}
+.many{display:block;font-size:.42em;max-width:3.6em;margin:auto}
+.bar{display:block;height:.5em;background:var(--accent);border:3px solid var(--ink);border-radius:99px;margin:auto}
+.scene{display:block;font-size:.5em;line-height:1.05}
+.box{display:inline-grid;place-items:center;width:1.5em;height:1.3em;border:.12em solid var(--ink);border-radius:.15em;background:#c99a5b;vertical-align:middle}
+[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.jig{--s:min(calc(84vw/var(--cols)),15vh,150px);display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-start;width:100%}
+.picture{position:relative;width:calc(var(--s)*var(--cols));height:calc(var(--s)*var(--rows));overflow:hidden;pointer-events:none;
+  background:linear-gradient(#9bd4ff 0 62%,#7ccf7a 62%)}
+.picture span{position:absolute;font-size:calc(var(--s)*.6);line-height:1}
+.picture b{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*1.9);font-weight:400;line-height:1}
+.jboard{position:relative;border:3px solid var(--ink);background:var(--card)}
+.jboard>.picture{opacity:.25}
+.jboard::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.3;
+  background:linear-gradient(var(--ink) 2px,transparent 2px) 0 0/var(--s) var(--s),linear-gradient(90deg,var(--ink) 2px,transparent 2px) 0 0/var(--s) var(--s)}
+.tray{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-content:flex-start;width:min(100%,calc(var(--s)*4.6))}
+.piece{width:var(--s);height:var(--s);overflow:hidden;outline:2px solid var(--ink);outline-offset:-1px;border-radius:6px;touch-action:none;cursor:grab}
+.piece.drag{z-index:5;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.piece.placed{position:absolute;border-radius:0;outline-width:1px;pointer-events:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <button class="plain" id="sound" aria-pressed="true">소리 켜짐</button>
+  <button class="plain" id="home" hidden>← 놀이 고르기</button>
+</header>
+<main>
+  <div id="menu"></div>
+  <div id="stage" hidden style="display:contents"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const r = (a, b) => a + (Math.random() * (b - a + 1) | 0);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = r(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const WORD = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+const FRUITS = [['🍎', '사과'], ['🍌', '바나나'], ['🍓', '딸기'], ['🍊', '귤'], ['🍇', '포도'], ['🍉', '수박']];
+const FRUIT = FRUITS.map(f => f[0]);
+const RIDES = [['🚗', '자동차'], ['🚌', '버스'], ['🚂', '기차'], ['✈️', '비행기'], ['🚲', '자전거'], ['🚢', '배']];
+const BODY = [['👁️', '눈'], ['👃', '코'], ['👄', '입'], ['👂', '귀'], ['✋', '손'], ['🦶', '발']];
+const FEELINGS = [['😄', '웃는 얼굴'], ['😢', '우는 얼굴'], ['😠', '화난 얼굴'], ['😴', '자는 얼굴'], ['😲', '놀란 얼굴']];
+const PAINTS = [['빨강', '#e5484d'], ['주황', '#f08c00'], ['노랑', '#f5c518'], ['초록', '#2f9e5f'], ['파랑', '#3b82f6'], ['보라', '#a855f7']]
+  .map(([n, c]) => [`<i class="dot" style="background:${c}"></i>`, n]);
+const SOUNDS = [['🐶', '강아지', '멍멍'], ['🐱', '고양이', '야옹'], ['🐷', '돼지', '꿀꿀'], ['🐸', '개구리', '개굴개굴'], ['🐮', '소', '음매'], ['🐔', '닭', '꼬끼오'], ['🦆', '오리', '꽥꽥'], ['🦁', '사자', '어흥']];
+const MATCH = [['🐔', '🐣', '병아리'], ['🐶', '🦴', '뼈다귀'], ['🐰', '🥕', '당근'], ['🐵', '🍌', '바나나'], ['🐝', '🌼', '꽃'], ['🦶', '🧦', '양말'], ['🌧️', '☂️', '우산'], ['🐭', '🧀', '치즈']];
+const ANIMALS = [['🐶', '강아지'], ['🐱', '고양이'], ['🐰', '토끼'], ['🐻', '곰'], ['🐘', '코끼리'], ['🦁', '사자'], ['🐷', '돼지'], ['🐸', '개구리']];
+const SHAPES = [['●', '동그라미'], ['■', '네모'], ['▲', '세모'], ['★', '별'], ['♥\uFE0E', '하트']];
+const COLORS = ['#e5484d', '#f08c00', '#2f9e5f', '#3b82f6', '#a855f7', '#ec4899'];
+
+let sound = true, timers = [];
+const say = text => { // 브라우저에 한국어 음성이 없으면 조용히 넘어간다
+  if (!sound) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = .9; speechSynthesis.speak(u); } catch {}
+};
+const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+const wobble = b => { b.classList.remove('wobble'); void b.offsetWidth; b.classList.add('wobble'); };
+const hit = e => e.target.closest('button');
+function cheer(text, next) { // 화면을 덮어서 축하하는 동안 다른 곳이 눌리지 않게 한다
+  say(text);
+  const d = Object.assign(document.createElement('div'), { className: 'cheer', textContent: '⭐' });
+  document.body.append(d);
+  later(1600, () => { d.remove(); next(); });
+}
+
+// ---------- 놀이 여섯 개: 점수·시간 없음, 끝나면 바로 다음 판 ----------
+function balloons(st) {
+  (function round() {
+    const n = r(3, 6); let c = 0;
+    st.innerHTML = `<p class="ask">풍선을 눌러 터뜨려요</p><div class="q" id="q">0</div>
+      <div class="field" id="f">${[...Array(n)].map(() => `<button class="balloon" style="--c:${COLORS[r(0, 5)]}" aria-label="풍선"></button>`).join('')}</div>`;
+    $('#f').onclick = e => {
+      const b = hit(e); if (!b || b.classList.contains('off')) return;
+      b.classList.add('off'); $('#q').textContent = ++c;
+      if (c === n) cheer(`${WORD[c]}! 모두 ${c}개`, round); else say(WORD[c]);
+    };
+  })();
+}
+
+function count(st) {
+  let wins = 0;
+  (function round() {
+    const max = Math.min(10, 3 + wins), n = r(1, max), pic = FRUIT[r(0, 5)]; // 맞힐 때마다 한 개씩 늘어 10까지
+    const set = new Set([n]); while (set.size < 3) set.add(r(1, max));
+    let counted = 0;
+    st.innerHTML = `<p class="ask">몇 개일까요? 하나씩 눌러 세어 봐요</p>
+      <div class="field" id="f">${`<button class="pic">${pic}</button>`.repeat(n)}</div>
+      <div class="choices" id="c">${[...set].sort((a, b) => a - b).map(k => `<button data-n="${k}">${k}</button>`).join('')}</div>`;
+    $('#f').onclick = e => { const b = hit(e); if (!b || b.disabled) return; b.disabled = true; say(WORD[++counted]); };
+    $('#c').onclick = e => {
+      const b = hit(e); if (!b) return;
+      if (+b.dataset.n === n) { b.classList.add('right'); wins++; cheer(`${WORD[n]}! 잘했어요`, round); }
+      else { wobble(b); say('다시 세어 볼까요?'); }
+    };
+  })();
+}
+
+function order(st) {
+  (function round() {
+    let want = 1;
+    st.innerHTML = `<p class="ask">1부터 5까지 차례로 눌러요</p>
+      <div class="field" id="f">${shuffle([1, 2, 3, 4, 5]).map(k => `<button data-n="${k}">${k}</button>`).join('')}</div>`;
+    $('#f').onclick = e => {
+      const b = hit(e); if (!b || b.classList.contains('done')) return;
+      if (+b.dataset.n !== want) return wobble(b);
+      b.classList.add('done');
+      if (want === 5) cheer('다섯! 잘했어요', round); else say(WORD[want]);
+      want++;
+    };
+  })();
+}
+
+function pairs(st) {
+  (function round() {
+    const cards = shuffle(shuffle([...ANIMALS]).slice(0, 3).flatMap(a => [a, a]));
+    let open = [], found = 0;
+    st.innerHTML = `<p class="ask">같은 동물을 찾아요</p>
+      <div class="field" id="f" style="max-width:min(100%,600px)">${cards.map((_, i) => `<button data-i="${i}" class="back" aria-label="뒤집힌 카드"></button>`).join('')}</div>`;
+    $('#f').onclick = e => {
+      const b = hit(e); if (!b || !b.classList.contains('back') || open.length === 2) return;
+      b.className = ''; b.textContent = cards[b.dataset.i][0]; open.push(b);
+      if (open.length < 2) return say(cards[b.dataset.i][1]);
+      const [x, y] = open, name = cards[x.dataset.i][1];
+      if (name === cards[y.dataset.i][1]) {
+        x.className = y.className = 'done'; open = [];
+        if (++found === 3) cheer(`${name}! 다 찾았어요`, round); else say(`${name}! 찾았다`);
+      } else {
+        say(cards[y.dataset.i][1]);
+        later(1200, () => { for (const c of open) { c.className = 'back'; c.textContent = ''; } open = []; });
+      }
+    };
+  })();
+}
+
+function shapes(st) {
+  (function round() {
+    const three = shuffle([...SHAPES]).slice(0, 3), [glyph, name] = three[r(0, 2)], c = COLORS[r(0, 5)];
+    st.innerHTML = `<p class="ask">같은 모양을 찾아요</p><div class="q shape" style="--c:${c}">${glyph}</div>
+      <div class="field" id="f">${three.map(([g, n]) => `<button class="shape" style="--c:${c}" data-n="${n}" aria-label="${n}">${g}</button>`).join('')}</div>`;
+    $('#f').onclick = e => {
+      const b = hit(e); if (!b) return;
+      if (b.dataset.n === name) { b.classList.add('right'); cheer(`${name}! 잘했어요`, round); }
+      else { wobble(b); say(b.dataset.n); }
+    };
+  })();
+}
+
+function jigsaw(st) {
+  let cols = 3; // 3칸 = 9조각, 4칸 = 12조각
+  (function round() {
+    const rows = 3, [pic, name] = ANIMALS[r(0, ANIMALS.length - 1)];
+    const picture = `<div class="picture"><span style="left:4%;top:2%">☀️</span><span style="right:4%;top:4%">☁️</span>
+      <span style="left:3%;top:38%">🦋</span><span style="right:3%;top:38%">🐝</span>
+      <span style="left:5%;bottom:2%">🌷</span><span style="right:5%;bottom:2%">🌼</span><b>${pic}</b></div>`;
+    let placed = 0;
+    st.innerHTML = `<p class="ask">조각을 끌어서 그림을 맞춰요</p>
+      <div class="row" id="size">${[3, 4].map(c => `<button class="plain" data-c="${c}" aria-pressed="${c === cols}">${c * 3}조각</button>`).join('')}</div>
+      <div class="jig" style="--cols:${cols};--rows:${rows}"><div class="jboard" id="jb">${picture}</div>
+      <div class="tray" id="tray">${shuffle([...Array(cols * rows).keys()]).map(i => `<div class="piece" data-i="${i}">
+        <div style="transform:translate(calc(var(--s)*-${i % cols}),calc(var(--s)*-${i / cols | 0}))">${picture}</div></div>`).join('')}</div></div>`;
+    $('#size').onclick = e => { const b = hit(e); if (b) { cols = +b.dataset.c; round(); } };
+    $('#tray').onpointerdown = e => {
+      const p = e.target.closest('.piece'); if (!p) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      p.setPointerCapture(e.pointerId); p.classList.add('drag');
+      p.onpointermove = m => p.style.transform = `translate(${m.clientX - x0}px,${m.clientY - y0}px) scale(1.08)`;
+      p.onpointerup = p.onpointercancel = () => {
+        p.onpointermove = p.onpointerup = p.onpointercancel = null; p.classList.remove('drag');
+        const a = p.getBoundingClientRect(), b = $('#jb').getBoundingClientRect(), s = a.width / 1.08, i = +p.dataset.i;
+        const x = i % cols, y = i / cols | 0;
+        const off = Math.hypot(a.left + a.width / 2 - (b.left + b.width * (x + .5) / cols), a.top + a.height / 2 - (b.top + b.height * (y + .5) / rows));
+        p.style.transform = '';
+        if (off > s * .6) return; // 제자리 근처가 아니면 조각 통으로 돌아간다
+        p.style.left = `calc(var(--s)*${x})`; p.style.top = `calc(var(--s)*${y})`;
+        p.classList.add('placed'); $('#jb').append(p);
+        if (++placed === cols * rows) cheer(`${name}! 다 맞췄어요`, round); else say('맞았어요');
+      };
+    };
+  })();
+}
+
+// ---------- 고르기 놀이 공통: 문제를 읽어 주고, 그림 버튼 중 하나를 고른다 ----------
+const pick = (list, n) => shuffle([...list]).slice(0, n);
+function quiz(st, make) { // make() → { ask, top?, opts: [{ html, label, ok, hit?, miss? }] }
+  (function round() {
+    const q = make();
+    st.innerHTML = `<button class="plain ask" id="ask">🔊 ${q.ask}</button>${q.top ? `<div class="q">${q.top}</div>` : ''}
+      <div class="opts" id="o">${q.opts.map((o, i) => `<button data-i="${i}" aria-label="${o.label}">${o.html}</button>`).join('')}</div>`;
+    say(q.ask);
+    $('#ask').onclick = () => say(q.ask);
+    $('#o').onclick = e => {
+      const b = hit(e); if (!b) return;
+      const o = q.opts[b.dataset.i];
+      if (o.ok) { b.classList.add('right'); cheer(`${o.hit ?? o.label}! 잘했어요`, round); }
+      else { wobble(b); say(o.miss ?? o.label); }
+    };
+  })();
+}
+const three = (list, build) => () => { const c = pick(list, 3), t = c[r(0, 2)]; return build(c, t); };
+const find = list => three(list, (c, t) => ({ ask: `${t[1]}! 어디 있을까요?`, opts: c.map(([p, n]) => ({ html: p, label: n, ok: n === t[1] })) }));
+
+const compare = () => {
+  const pic = FRUIT[r(0, 5)], pair = [
+    [[`<span style="font-size:1.3em">${pic}</span>`, '큰 것'], [`<span style="font-size:.5em">${pic}</span>`, '작은 것']],
+    [[`<span class="many">${pic.repeat(r(5, 6))}</span>`, '많은 것'], [`<span class="many">${pic.repeat(r(1, 2))}</span>`, '적은 것']],
+    [['<i class="bar" style="width:3.2em"></i>', '긴 것'], ['<i class="bar" style="width:1.2em"></i>', '짧은 것']],
+  ][r(0, 2)], want = pair[r(0, 1)][1];
+  return { ask: `${want}은 어느 것일까요?`, opts: shuffle(pair.map(([html, label]) => ({ html, label, ok: label === want }))) };
+};
+const GROUPS = [['동물', ANIMALS], ['과일', FRUITS], ['탈것', RIDES]];
+const sort = () => {
+  const two = pick(GROUPS, 2), home = two[r(0, 1)], item = home[1][r(0, home[1].length - 1)][0];
+  return { ask: '어디에 넣을까요?', top: item, opts: two.map(([n, list]) => ( // 바구니 위 작은 그림 = 그 바구니에 든 것
+    { html: `<span class="many">${list.map(x => x[0]).filter(x => x !== item).slice(0, 3).join('')}</span>🧺`, label: n, ok: n === home[0] })) };
+};
+const box = inner => `<i class="box">${inner}</i>`;
+const PLACES = [['위', `🐱<br>${box('')}`], ['아래', `${box('')}<br>🐱`], ['안', box('🐱')], ['옆', `${box('')}🐱`]];
+const where = three(PLACES, (c, t) => ({ ask: `고양이가 상자 ${t[0]}에 있어요. 어느 것일까요?`,
+  opts: c.map(([n, html]) => ({ html: `<span class="scene">${html}</span>`, label: `상자 ${n}`, ok: n === t[0] })) }));
+const pattern = () => {
+  const [a, b, c] = pick(FRUIT, 3), n = r(4, 5), next = n % 2 ? b : a;
+  return { ask: '다음에 올 것은 무엇일까요?', top: `<span style="font-size:.5em">${[...Array(n)].map((_, i) => i % 2 ? b : a).join('')}❓</span>`,
+    opts: shuffle([a, b, c]).map(x => ({ html: x, label: '그림', ok: x === next, hit: '맞아요', miss: '다시 볼까요?' })) };
+};
+const sounds = three(SOUNDS, (c, t) => ({ ask: `${t[2]}! 누구일까요?`, opts: c.map(([p, n]) => ({ html: p, label: n, ok: n === t[1] })) }));
+const match = three(MATCH, (c, t) => ({ ask: '무엇이 어울릴까요?', top: t[0], opts: c.map(([, p, n]) => ({ html: p, label: n, ok: n === t[2] })) }));
+
+const GAMES = [
+  { id: 'balloons', name: '풍선 세기', tag: '숫자', pic: '🎈', start: balloons },
+  { id: 'count', name: '몇 개일까', tag: '숫자', pic: '🍎', start: count },
+  { id: 'order', name: '하나 둘 셋', tag: '숫자', pic: '1 2 3', start: order },
+  { id: 'pairs', name: '같은 동물 찾기', tag: '퍼즐', pic: '🐶', start: pairs },
+  { id: 'shapes', name: '같은 모양 찾기', tag: '퍼즐', pic: '▲', start: shapes },
+  { id: 'jigsaw', name: '그림 퍼즐', tag: '퍼즐', pic: '🧩', start: jigsaw },
+  { id: 'colors', name: '색깔 찾기', tag: '색깔', pic: '🎨', start: st => quiz(st, find(PAINTS)) },
+  { id: 'compare', name: '크다 작다', tag: '비교', pic: '⚖️', start: st => quiz(st, compare) },
+  { id: 'sort', name: '바구니에 넣기', tag: '분류', pic: '🧺', start: st => quiz(st, sort) },
+  { id: 'where', name: '위 아래 안 옆', tag: '위치', pic: '📦', start: st => quiz(st, where) },
+  { id: 'pattern', name: '다음은 뭘까', tag: '규칙', pic: '❓', start: st => quiz(st, pattern) },
+  { id: 'words', name: '이름 찾기', tag: '낱말', pic: '🚗', start: st => quiz(st, find([...ANIMALS, ...FRUITS, ...RIDES, ...BODY])) },
+  { id: 'sounds', name: '누구 소리일까', tag: '낱말', pic: '🐮', start: st => quiz(st, sounds) },
+  { id: 'match', name: '어울리는 짝', tag: '짝', pic: '🧦', start: st => quiz(st, match) },
+  { id: 'feelings', name: '어떤 얼굴일까', tag: '감정', pic: '😄', start: st => quiz(st, find(FEELINGS)) },
+];
+
+// ---------- 화면 바꾸기 (주소 끝 #이름) ----------
+function show() {
+  timers.forEach(clearTimeout); timers = [];
+  document.querySelector('.cheer')?.remove();
+  const g = GAMES.find(g => '#' + g.id === location.hash), st = $('#stage');
+  $('#menu').hidden = !!g; st.hidden = !g; $('#home').hidden = !g;
+  $('#title').innerHTML = g ? g.name : '아기 <mark>숫자</mark> 놀이 상자';
+  if (g) return g.start(st);
+  st.innerHTML = '';
+  $('#menu').innerHTML = GAMES.map(g => `<button class="game" data-id="${g.id}">
+    <i>${g.pic}</i><b>${g.name}</b><span class="tag ${g.tag == '숫자' ? 'num' : ''}">${g.tag}</span></button>`).join('');
+}
+$('#menu').onclick = e => { const b = e.target.closest('.game'); if (b) { say(GAMES.find(g => g.id === b.dataset.id).name); location.hash = b.dataset.id; } };
+$('#home').onclick = () => location.hash = '';
+$('#sound').onclick = e => { sound = !sound; if (!sound) try { speechSynthesis.cancel(); } catch {} e.target.textContent = sound ? '소리 켜짐' : '소리 꺼짐'; e.target.setAttribute('aria-pressed', sound); };
+addEventListener('hashchange', show);
+show();
+</script>
+</body>
+</html>
