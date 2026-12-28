@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>아기 숫자 놀이 상자</title>
-<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열다섯 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익힌다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 유아 학습 게임, 아기 두뇌 놀이.">
+<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열다섯 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익힌다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 잘하면 조금씩 어려워지고, 세 판마다 스티커를 받아 스티커 판에 모은다. 유아 학습 게임, 아기 두뇌 놀이.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
 /* 배치: 모눈종이 공책 위의 큰 그림 카드. 놀이 화면 = 위에 한 줄 안내(어른용), 가운데 큰 그림, 아래 큰 버튼. */
@@ -55,6 +55,10 @@ main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;a
 .cheer{position:fixed;inset:0;display:grid;place-items:center;font-size:min(50vmin,18rem);line-height:1;animation:pop .5s}
 @keyframes pop{from{transform:scale(.2);opacity:0}}
 .row{display:flex;gap:10px}
+#prog{font-size:1.3rem;letter-spacing:2px}
+.stickers{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:min(100%,560px)}
+.stickers span{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(2rem,9vmin,4rem);background:var(--card);border:2px solid var(--ink);border-radius:50%}
+.stickers .empty{border-style:dashed;border-color:var(--line);background:none}
 #home{background:linear-gradient(var(--accent),var(--accent)) no-repeat left/0% 100%,var(--card)}
 #home.holding{background-size:100% 100%,auto;transition:background-size 1s linear}
 .opts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
@@ -88,6 +92,7 @@ main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;a
 <body>
 <header>
   <h1 id="title"></h1>
+  <span id="prog" title="별 세 개를 모으면 스티커 하나"></span>
   <button class="plain" id="sound" aria-pressed="true">소리 켜짐</button>
   <button class="plain" id="full" hidden>전체 화면</button>
   <button class="plain" id="home" hidden>← 꾹 눌러 나가기</button>
@@ -114,6 +119,15 @@ const ANIMALS = [['🐶', '강아지'], ['🐱', '고양이'], ['🐰', '토끼'
 const SHAPES = [['●', '동그라미'], ['■', '네모'], ['▲', '세모'], ['★', '별'], ['♥\uFE0E', '하트']];
 const COLORS = ['#e5484d', '#f08c00', '#2f9e5f', '#3b82f6', '#a855f7', '#ec4899'];
 
+const STICKERS = ['🦄', '🚀', '🍦', '🌟', '🐳', '🦖', '🍭', '🎁', '🚒', '🐞', '🌻', '🍩', '🐧', '🦋', '🎠', '🧸', '🐙', '🚜', '🐢', '🪁'];
+// 이 기기 브라우저에만 저장된다: 모은 스티커, 별(세 개면 스티커 하나), 놀이마다 단계(0 쉬움 ~ 2 어려움)
+const state = { stickers: [], prog: 0, lv: {} };
+try { Object.assign(state, JSON.parse(localStorage.getItem('babybox'))); } catch {}
+const save = () => { try { localStorage.setItem('babybox', JSON.stringify(state)); } catch {} };
+let cur, misses = 0, streak = 0; // 지금 놀이, 이번 판에서 틀린 횟수, 안 틀리고 끝낸 판 수
+const L = () => state.lv[cur] ?? 0;
+const drawProg = () => $('#prog').textContent = '★'.repeat(state.prog) + '☆'.repeat(3 - state.prog);
+
 let sound = true, timers = [];
 const say = text => { // 브라우저에 한국어 음성이 없으면 조용히 넘어간다
   if (!sound) return;
@@ -138,19 +152,27 @@ const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, .3)),
 };
 const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-const wobble = b => { sfx.bad(); b.classList.remove('wobble'); void b.offsetWidth; b.classList.add('wobble'); };
+const wobble = b => { misses++; sfx.bad(); b.classList.remove('wobble'); void b.offsetWidth; b.classList.add('wobble'); };
 const hit = e => e.target.closest('button');
 function cheer(text, next) { // 화면을 덮어서 축하하는 동안 다른 곳이 눌리지 않게 한다
-  say(text); sfx.win();
-  const d = Object.assign(document.createElement('div'), { className: 'cheer', textContent: ['⭐', '🎉', '🎈', '🌈', '👏'][r(0, 4)] });
+  // 단계 조절: 안 틀리고 두 판 연속이면 한 단계 올리고, 한 판에 두 번 넘게 틀리면 한 단계 내린다
+  streak = misses < 1 ? streak + 1 : 0;
+  if (streak >= 2 && L() < 2) { state.lv[cur] = L() + 1; streak = 0; }
+  else if (misses >= 2 && L() > 0) state.lv[cur] = L() - 1;
+  misses = 0;
+  let got;
+  if (++state.prog >= 3) { state.prog = 0; got = STICKERS[r(0, STICKERS.length - 1)]; state.stickers.push(got); }
+  save(); drawProg();
+  say(got ? `${text}. 스티커를 받았어요` : text); sfx.win();
+  const d = Object.assign(document.createElement('div'), { className: 'cheer', textContent: got ?? ['⭐', '🎉', '🎈', '🌈', '👏'][r(0, 4)] });
   document.body.append(d);
-  later(1600, () => { d.remove(); next(); });
+  later(got ? 2600 : 1600, () => { d.remove(); next(); });
 }
 
 // ---------- 놀이 여섯 개: 점수·시간 없음, 끝나면 바로 다음 판 ----------
 function balloons(st) {
   (function round() {
-    const n = r(3, 6); let c = 0;
+    const n = [r(2, 4), r(3, 6), r(5, 10)][L()]; let c = 0;
     st.innerHTML = `<p class="ask">풍선을 눌러 터뜨려요</p><div class="q" id="q">0</div>
       <div class="field" id="f">${[...Array(n)].map(() => `<button class="balloon" style="--c:${COLORS[r(0, 5)]}" aria-label="풍선"></button>`).join('')}</div>`;
     $('#f').onclick = e => {
@@ -162,9 +184,8 @@ function balloons(st) {
 }
 
 function count(st) {
-  let wins = 0;
   (function round() {
-    const max = Math.min(10, 3 + wins), n = r(1, max), pic = FRUIT[r(0, 5)]; // 맞힐 때마다 한 개씩 늘어 10까지
+    const max = [3, 5, 10][L()], n = r(1, max), pic = FRUIT[r(0, 5)];
     const set = new Set([n]); while (set.size < 3) set.add(r(1, max));
     let counted = 0;
     st.innerHTML = `<p class="ask">몇 개일까요? 하나씩 눌러 세어 봐요</p>
@@ -173,7 +194,7 @@ function count(st) {
     $('#f').onclick = e => { const b = hit(e); if (!b || b.disabled) return; b.disabled = true; sfx.pop(); say(WORD[++counted]); };
     $('#c').onclick = e => {
       const b = hit(e); if (!b) return;
-      if (+b.dataset.n === n) { b.classList.add('right'); wins++; cheer(`${WORD[n]}! 잘했어요`, round); }
+      if (+b.dataset.n === n) { b.classList.add('right'); cheer(`${WORD[n]}! 잘했어요`, round); }
       else { wobble(b); say('다시 세어 볼까요?'); }
     };
   })();
@@ -181,14 +202,14 @@ function count(st) {
 
 function order(st) {
   (function round() {
-    let want = 1;
-    st.innerHTML = `<p class="ask">1부터 5까지 차례로 눌러요</p>
-      <div class="field" id="f">${shuffle([1, 2, 3, 4, 5]).map(k => `<button data-n="${k}">${k}</button>`).join('')}</div>`;
+    let want = 1; const top = [3, 5, 10][L()];
+    st.innerHTML = `<p class="ask">1부터 ${top}까지 차례로 눌러요</p>
+      <div class="field" id="f">${shuffle([...Array(top)].map((_, i) => i + 1)).map(k => `<button data-n="${k}">${k}</button>`).join('')}</div>`;
     $('#f').onclick = e => {
       const b = hit(e); if (!b || b.classList.contains('done')) return;
       if (+b.dataset.n !== want) return wobble(b);
       b.classList.add('done'); sfx.good();
-      if (want === 5) cheer('다섯! 잘했어요', round); else say(WORD[want]);
+      if (want === top) cheer(`${WORD[top]}! 잘했어요`, round); else say(WORD[want]);
       want++;
     };
   })();
@@ -196,7 +217,7 @@ function order(st) {
 
 function pairs(st) {
   (function round() {
-    const cards = shuffle(shuffle([...ANIMALS]).slice(0, 3).flatMap(a => [a, a]));
+    const kinds = [2, 3, 4][L()], cards = shuffle(pick(ANIMALS, kinds).flatMap(a => [a, a]));
     let open = [], found = 0;
     st.innerHTML = `<p class="ask">같은 동물을 찾아요</p>
       <div class="field" id="f" style="max-width:min(100%,600px)">${cards.map((_, i) => `<button data-i="${i}" class="back" aria-label="뒤집힌 카드"></button>`).join('')}</div>`;
@@ -207,9 +228,9 @@ function pairs(st) {
       const [x, y] = open, name = cards[x.dataset.i][1];
       if (name === cards[y.dataset.i][1]) {
         x.className = y.className = 'done'; open = []; sfx.good();
-        if (++found === 3) cheer(`${name}! 다 찾았어요`, round); else say(`${name}! 찾았다`);
+        if (++found === kinds) cheer(`${name}! 다 찾았어요`, round); else say(`${name}! 찾았다`);
       } else {
-        say(cards[y.dataset.i][1]);
+        say(cards[y.dataset.i][1]); misses += .34; // 짝 찾기는 여섯 번 틀려야 '두 번 틀림'으로 친다
         later(1200, () => { for (const c of open) { c.className = 'back'; c.textContent = ''; } open = []; });
       }
     };
@@ -218,7 +239,7 @@ function pairs(st) {
 
 function shapes(st) {
   (function round() {
-    const three = shuffle([...SHAPES]).slice(0, 3), [glyph, name] = three[r(0, 2)], c = COLORS[r(0, 5)];
+    const three = pick(SHAPES, 2 + L()), [glyph, name] = three[r(0, three.length - 1)], c = COLORS[r(0, 5)];
     st.innerHTML = `<p class="ask">같은 모양을 찾아요</p><div class="q shape" style="--c:${c}">${glyph}</div>
       <div class="field" id="f">${three.map(([g, n]) => `<button class="shape" style="--c:${c}" data-n="${n}" aria-label="${n}">${g}</button>`).join('')}</div>`;
     $('#f').onclick = e => {
@@ -280,7 +301,7 @@ function quiz(st, make) { // make() → { ask, top?, opts: [{ html, label, ok, h
     };
   })();
 }
-const three = (list, build) => () => { const c = pick(list, 3), t = c[r(0, 2)]; return build(c, t); };
+const three = (list, build) => () => { const c = pick(list, 2 + L()), t = c[r(0, c.length - 1)]; return build(c, t); }; // 고를 것 2 → 3 → 4개
 const find = list => three(list, (c, t) => ({ ask: `${t[1]}! 어디 있을까요?`, opts: c.map(([p, n]) => ({ html: p, label: n, ok: n === t[1] })) }));
 
 const compare = () => {
@@ -293,7 +314,7 @@ const compare = () => {
 };
 const GROUPS = [['동물', ANIMALS], ['과일', FRUITS], ['탈것', RIDES]];
 const sort = () => {
-  const two = pick(GROUPS, 2), home = two[r(0, 1)], item = home[1][r(0, home[1].length - 1)][0];
+  const two = pick(GROUPS, L() < 2 ? 2 : 3), home = two[r(0, two.length - 1)], item = home[1][r(0, home[1].length - 1)][0];
   return { ask: '어디에 넣을까요?', top: item, opts: two.map(([n, list]) => ( // 바구니 위 작은 그림 = 그 바구니에 든 것
     { html: `<span class="many">${list.map(x => x[0]).filter(x => x !== item).slice(0, 3).join('')}</span>🧺`, label: n, ok: n === home[0] })) };
 };
@@ -302,9 +323,9 @@ const PLACES = [['위', `🐱<br>${box('')}`], ['아래', `${box('')}<br>🐱`],
 const where = three(PLACES, (c, t) => ({ ask: `고양이가 상자 ${t[0]}에 있어요. 어느 것일까요?`,
   opts: c.map(([n, html]) => ({ html: `<span class="scene">${html}</span>`, label: `상자 ${n}`, ok: n === t[0] })) }));
 const pattern = () => {
-  const [a, b, c] = pick(FRUIT, 3), n = r(4, 5), next = n % 2 ? b : a;
-  return { ask: '다음에 올 것은 무엇일까요?', top: `<span style="font-size:.5em">${[...Array(n)].map((_, i) => i % 2 ? b : a).join('')}❓</span>`,
-    opts: shuffle([a, b, c]).map(x => ({ html: x, label: '그림', ok: x === next, hit: '맞아요', miss: '다시 볼까요?' })) };
+  const [a, b, c] = pick(FRUIT, 3), unit = L() < 2 ? [a, b] : [a, a, b], n = r(4, 5), next = unit[n % unit.length];
+  return { ask: '다음에 올 것은 무엇일까요?', top: `<span style="font-size:.5em">${[...Array(n)].map((_, i) => unit[i % unit.length]).join('')}❓</span>`,
+    opts: shuffle(L() ? [a, b, c] : [a, b]).map(x => ({ html: x, label: '그림', ok: x === next, hit: '맞아요', miss: '다시 볼까요?' })) };
 };
 const sounds = three(SOUNDS, (c, t) => ({ ask: `${t[2]}! 누구일까요?`, opts: c.map(([p, n]) => ({ html: p, label: n, ok: n === t[1] })) }));
 const match = three(MATCH, (c, t) => ({ ask: '무엇이 어울릴까요?', top: t[0], opts: c.map(([, p, n]) => ({ html: p, label: n, ok: n === t[2] })) }));
@@ -331,16 +352,21 @@ const GAMES = [
 function show() {
   timers.forEach(clearTimeout); timers = [];
   document.querySelector('.cheer')?.remove();
-  const g = GAMES.find(g => '#' + g.id === location.hash), st = $('#stage');
-  $('#menu').hidden = !!g; st.hidden = !g; $('#home').hidden = !g;
-  $('#sound').hidden = !!g; $('#full').hidden = !!g || !document.fullscreenEnabled; // 놀이 중엔 나가기 버튼만 남긴다
-  $('#title').innerHTML = g ? g.name : '아기 <mark>숫자</mark> 놀이 상자';
+  const board = location.hash === '#stickers', g = GAMES.find(g => '#' + g.id === location.hash), inside = !!g || board, st = $('#stage');
+  cur = g?.id; misses = streak = 0;
+  $('#menu').hidden = inside; st.hidden = !inside; $('#home').hidden = !inside;
+  $('#sound').hidden = inside; $('#full').hidden = inside || !document.fullscreenEnabled; // 놀이 중엔 나가기 버튼만 남긴다
+  $('#title').innerHTML = g ? g.name : board ? '스티커 판' : '아기 <mark>숫자</mark> 놀이 상자';
+  drawProg();
   if (g) return g.start(st);
-  st.innerHTML = '';
+  const n = state.stickers.length;
+  st.innerHTML = !board ? '' : `<p class="ask">${n ? `스티커 ${n}개를 모았어요` : '놀이를 세 판 하면 스티커를 하나 받아요'}</p>
+    <div class="stickers">${state.stickers.map(x => `<span>${x}</span>`).join('')}${'<span class="empty"></span>'.repeat(Math.max(10, Math.ceil((n + 1) / 5) * 5) - n)}</div>`;
   $('#menu').innerHTML = GAMES.map(g => `<button class="game" data-id="${g.id}">
-    <i>${g.pic}</i><b>${g.name}</b><span class="tag ${g.tag == '숫자' ? 'num' : ''}">${g.tag}</span></button>`).join('');
+    <i>${g.pic}</i><b>${g.name}</b><span class="tag ${g.tag == '숫자' ? 'num' : ''}">${g.tag}</span></button>`).join('')
+    + `<button class="game" data-id="stickers"><i>🌟</i><b>스티커 판</b><span class="tag">${n}개 모음</span></button>`;
 }
-$('#menu').onclick = e => { const b = e.target.closest('.game'); if (b) { sfx.pop(); say(GAMES.find(g => g.id === b.dataset.id).name); location.hash = b.dataset.id; } };
+$('#menu').onclick = e => { const b = e.target.closest('.game'); if (b) { sfx.pop(); say(b.querySelector('b').textContent); location.hash = b.dataset.id; } };
 { // 나가기는 1초 동안 꾹 눌러야 한다 (아기가 스쳐서 나가지 않게). 키보드로 누르면 바로 나간다.
   const h = $('#home'), out = () => location.hash = ''; let t;
   h.onpointerdown = () => { h.classList.add('holding'); t = setTimeout(() => { h.classList.remove('holding'); out(); }, 1000); };
