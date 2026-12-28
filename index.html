@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>아기 숫자 놀이 상자</title>
-<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열다섯 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익힌다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 잘하면 조금씩 어려워지고, 세 판마다 스티커를 받아 스티커 판에 모은다. 유아 학습 게임, 아기 두뇌 놀이.">
+<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열여덟 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익히고, 숫자, 한글 자음·모음, 낱말을 본보기 옆에 손가락으로 따라 쓰고, 어른이 연습할 낱말을 직접 넣을 수 있다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 잘하면 조금씩 어려워지고, 세 판마다 스티커를 받아 스티커 판에 모은다. 유아 학습 게임, 아기 두뇌 놀이.">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -60,6 +60,26 @@ main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;a
 .cheer{position:fixed;inset:0;display:grid;place-items:center;font-size:min(50vmin,18rem);line-height:1;animation:pop .5s}
 @keyframes pop{from{transform:scale(.2);opacity:0}}
 .row{display:flex;gap:10px}
+.go{background:var(--accent);color:var(--on-accent)}
+.word{font-family:var(--display);font-size:2.2rem;display:flex;gap:6px;align-items:center}
+.word span{padding:0 .2em;border-radius:8px}
+.word .now{background:var(--accent);color:var(--on-accent)}
+.word .done{color:var(--good)}
+.mine{width:min(100%,560px)}
+.mine summary{cursor:pointer;padding:8px 0}
+.mine input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:8px 12px;user-select:text;-webkit-user-select:text}
+.mine p{margin:8px 0;font-size:.9rem}
+.chips{flex-wrap:wrap}
+.chip{display:inline-flex}
+.chip button:first-child{border-radius:10px 0 0 10px}
+.chip button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.write{--p:min(44vw,52vh,420px);display:flex;gap:12px;justify-content:center}
+@media (orientation:portrait){.write{--p:min(84vw,32vh);flex-direction:column;align-items:center}}
+.model{width:var(--p);height:var(--p);display:grid;place-items:center;font-family:var(--display);font-size:calc(var(--p)*.8);line-height:1;
+  background:var(--card);border:3px solid var(--ink);border-radius:18px}
+.pad{position:relative;width:var(--p);height:var(--p);border:3px dashed var(--ink);border-radius:18px;background:var(--card);overflow:hidden}
+.pad .guide{position:absolute;inset:0;width:auto;height:auto;border:0;background:none;opacity:.2}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;color:var(--ink)}
 #prog{font-size:1.3rem;letter-spacing:2px}
 .stickers{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:min(100%,560px)}
 .stickers span{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(2rem,9vmin,4rem);background:var(--card);border:2px solid var(--ink);border-radius:50%}
@@ -126,8 +146,10 @@ const COLORS = ['#e5484d', '#f08c00', '#2f9e5f', '#3b82f6', '#a855f7', '#ec4899'
 
 const STICKERS = ['🦄', '🚀', '🍦', '🌟', '🐳', '🦖', '🍭', '🎁', '🚒', '🐞', '🌻', '🍩', '🐧', '🦋', '🎠', '🧸', '🐙', '🚜', '🐢', '🪁'];
 // 이 기기 브라우저에만 저장된다: 모은 스티커, 별(세 개면 스티커 하나), 놀이마다 단계(0 쉬움 ~ 2 어려움)
-const state = { stickers: [], prog: 0, lv: {} };
+const state = { stickers: [], prog: 0, lv: {}, words: [] }; // words: 어른이 넣은 연습 낱말
 try { Object.assign(state, JSON.parse(localStorage.getItem('babybox'))); } catch {}
+const WORD_OK = /^[가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]{1,8}$/; // 넣을 수 있는 낱말: 한글·숫자·영어 8자까지 (화면에 그대로 넣어도 안전한 글자만)
+state.words = (Array.isArray(state.words) ? state.words : []).filter(w => typeof w === 'string' && WORD_OK.test(w)).slice(0, 30);
 const save = () => { try { localStorage.setItem('babybox', JSON.stringify(state)); } catch {} };
 let cur, misses = 0, streak = 0; // 지금 놀이, 이번 판에서 틀린 횟수, 안 틀리고 끝낸 판 수
 const L = () => state.lv[cur] ?? 0;
@@ -335,6 +357,139 @@ const pattern = () => {
 const sounds = three(SOUNDS, (c, t) => ({ ask: `${t[2]}! 누구일까요?`, opts: c.map(([p, n]) => ({ html: p, label: n, ok: n === t[1] })) }));
 const match = three(MATCH, (c, t) => ({ ask: '무엇이 어울릴까요?', top: t[0], opts: c.map(([, p, n]) => ({ html: p, label: n, ok: n === t[2] })) }));
 
+// ---------- 따라 쓰기 채점: 글자와 쓴 것을 각각 테두리에 맞춰 48×48 칸으로 줄이고, 가는 뼈대만 남겨 겹치는 정도를 본다 ----------
+const GRID = 48;
+function toGrid(ink, w, h) { // ink: 칠해진 점은 1. 크기·위치가 달라도 비교되게 테두리 기준으로 맞춘다
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const size = Math.max(x1 - x0, y1 - y0) + 1, ox = (x0 + x1 + 1 - size) / 2, oy = (y0 + y1 + 1 - size) / 2, g = new Uint8Array(GRID * GRID);
+  for (let v = 1; v < GRID - 1; v++) for (let u = 1; u < GRID - 1; u++) { // 가장자리 한 칸은 비워 둔다 (뼈대 계산용)
+    const x = ox + (u - .5) / (GRID - 2) * size | 0, y = oy + (v - .5) / (GRID - 2) * size | 0;
+    if (x >= 0 && x < w && y >= 0 && y < h && ink[y * w + x]) g[v * GRID + u] = 1;
+  }
+  thin(g);
+  g.span = size / Math.max(w, h); // 그림판에서 차지하는 크기 (점 하나만 찍고 통과하지 못하게)
+  return g;
+}
+function thin(g) { // 굵은 선을 한 칸 두께 뼈대로 깎는다 (Zhang-Suen 방법). 선 굵기가 달라도 같은 모양이면 같게 보려고.
+  const N = GRID, at = (x, y) => g[y * N + x];
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const step of [0, 1]) {
+      const kill = [];
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (at(x, y)) {
+        const p = [at(x, y - 1), at(x + 1, y - 1), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1), at(x - 1, y + 1), at(x - 1, y), at(x - 1, y - 1)];
+        const count = p.reduce((a, b) => a + b), turns = p.filter((v, i) => !v && p[(i + 1) % 8]).length;
+        if (count >= 2 && count <= 6 && turns === 1 &&
+            (step ? !(p[0] && p[2] && p[6]) && !(p[0] && p[4] && p[6]) : !(p[0] && p[2] && p[4]) && !(p[2] && p[4] && p[6]))) kill.push(y * N + x);
+      }
+      for (const i of kill) g[i] = 0;
+      if (kill.length) changed = true;
+    }
+  }
+}
+function near(a, b, d) { // a의 칸 가운데, d칸 안에 b의 칸이 있는 비율
+  let n = 0, hit = 0;
+  for (let i = 0; i < a.length; i++) if (a[i]) {
+    n++;
+    const x = i % GRID, y = i / GRID | 0;
+    look: for (let v = Math.max(0, y - d); v <= Math.min(GRID - 1, y + d); v++)
+      for (let u = Math.max(0, x - d); u <= Math.min(GRID - 1, x + d); u++) if (b[v * GRID + u]) { hit++; break look; }
+  }
+  return n ? hit / n : 0;
+}
+// 본보기를 얼마나 덮었는지와, 쓴 것이 본보기에서 얼마나 안 벗어났는지 중 낮은 쪽이 점수 (0~1)
+const alike = (target, drawn, d = 4) => target && drawn ? Math.min(near(target, drawn, d), near(drawn, target, d)) : 0;
+
+const DIGITS = [['1', '일'], ['7', '칠'], ['0', '영'], ['4', '사'], ['2', '이'], ['3', '삼'], ['5', '오'], ['6', '육'], ['9', '구'], ['8', '팔']]; // 쉬운 것부터
+const JAMO = [['ㅣ', '이'], ['ㅡ', '으'], ['ㄱ', '기역'], ['ㄴ', '니은'], ['ㅇ', '이응'], ['ㅏ', '아'], ['ㅗ', '오'], ['ㅜ', '우'], ['ㅓ', '어'],
+  ['ㄷ', '디귿'], ['ㅁ', '미음'], ['ㅅ', '시옷'], ['ㅈ', '지읒'], ['ㅋ', '키읔'], ['ㅑ', '야'], ['ㅕ', '여'], ['ㅛ', '요'], ['ㅠ', '유'],
+  ['ㄹ', '리을'], ['ㅂ', '비읍'], ['ㅊ', '치읓'], ['ㅌ', '티읕'], ['ㅍ', '피읖'], ['ㅎ', '히읗']];
+function inkOf(draw) { // 그림을 120×120 으로 옮겨, 칠해진 점을 1로 돌려준다
+  const c = Object.assign(document.createElement('canvas'), { width: 120, height: 120 }), x = c.getContext('2d', { willReadFrequently: true });
+  draw(x);
+  const d = x.getImageData(0, 0, 120, 120).data, ink = new Uint8Array(14400);
+  for (let i = 0; i < 14400; i++) ink[i] = d[i * 4 + 3] > 100;
+  return ink;
+}
+const WORDS = [['나무', '🌳'], ['우유', '🥛'], ['아기', '👶'], ['포도', '🍇'], ['바다', '🌊'], ['나비', '🦋'], ['모자', '🧢'], ['사자', '🦁'], ['오이', '🥒'], ['기차', '🚂'],
+  ['토끼', '🐰'], ['사과', '🍎'], ['엄마', '👩'], ['아빠', '👨'], ['딸기', '🍓'], ['수박', '🍉'], ['별', '⭐'], ['곰', '🐻'],
+  ['강아지', '🐶'], ['고양이', '🐱'], ['자동차', '🚗'], ['바나나', '🍌'], ['코끼리', '🐘'], ['할머니', '👵']]; // 쉬운 것부터
+const one = (list, cuts) => lv => { const [c, n] = list[r(0, cuts[lv] - 1)]; return { chars: [c], name: n }; }; // cuts: 단계마다 앞에서 몇 개까지 낼지
+const wordItem = (w, pic) => ({ chars: [...w], name: w, pic });
+const words = lv => { // 어른이 넣은 낱말이 있으면 두 번에 한 번은 그 낱말
+  if (state.words.length && r(0, 1)) return wordItem(state.words[r(0, state.words.length - 1)]);
+  return wordItem(...WORDS[r(0, [10, 18, WORDS.length][lv] - 1)]);
+};
+const myWords = { // 낱말 쓰기 아래에 접혀 있는 어른용 칸
+  html: () => `<details class="mine"><summary>어른용: 연습할 낱말 넣기</summary>
+    <form id="wf" class="row"><input id="word" maxlength="8" placeholder="예: 할머니" aria-label="연습할 낱말" autocomplete="off"><button class="plain go">넣기</button></form>
+    <p id="wmsg">한글·숫자·영어 8자까지 넣을 수 있어요. 넣은 낱말을 누르면 바로 연습하고, ×를 누르면 지워요.</p>
+    <div class="row chips" id="chips">${state.words.map(w => `<span class="chip"><button class="plain" data-w="${w}">${w}</button><button class="plain" data-x="${w}" aria-label="${w} 지우기">×</button></span>`).join('')}</div></details>`,
+  bind: round => {
+    $('#wf').onsubmit = e => {
+      e.preventDefault();
+      const w = $('#word').value.replace(/\s/g, '');
+      if (!WORD_OK.test(w)) return $('#wmsg').textContent = '넣지 못했어요. 한글·숫자·영어만 8자까지 넣을 수 있어요.';
+      if (!state.words.includes(w)) {
+        if (state.words.length >= 30) return $('#wmsg').textContent = '낱말은 30개까지 넣을 수 있어요. 안 쓰는 낱말을 ×로 지워 주세요.';
+        state.words.push(w); save();
+      }
+      round(wordItem(w));
+    };
+    $('#chips').onclick = e => {
+      const b = hit(e); if (!b) return;
+      if (b.dataset.x) { state.words = state.words.filter(w => w !== b.dataset.x); save(); b.parentElement.remove(); }
+      else round(wordItem(b.dataset.w));
+    };
+  },
+};
+function write(st, make, extra) { // make(단계) → { chars: 차례로 쓸 글자들, name: 읽어 줄 말, pic: 그림(없어도 됨) }
+  (function round(forced) {
+    const lv = L(), item = forced ?? make(lv), many = item.chars.length > 1;
+    let idx = 0;
+    (function step() {
+      const ch = item.chars[idx], ask = `${item.name}! ${many ? '한 글자씩 ' : ''}따라 써 봐요`;
+      try { document.fonts.load('96px Jua', ch); } catch {} // 채점에 쓸 글꼴을 미리 받아 둔다
+      st.innerHTML = `<button class="plain ask" id="ask">🔊 ${ask}</button>
+        ${many ? `<div class="word">${item.pic ?? ''}${item.chars.map((c, i) => `<span class="${i < idx ? 'done' : i === idx ? 'now' : ''}">${c}</span>`).join('')}</div>` : ''}
+        <div class="write"><div class="model">${ch}</div>
+        <div class="pad"><div class="model guide" ${lv ? 'hidden' : ''}>${ch}</div><canvas id="pad" aria-label="여기에 손가락으로 써요"></canvas></div></div>
+        <div class="row"><button class="plain" id="clear">지우기</button><button class="plain go" id="check">다 썼어요</button></div>${extra ? extra.html() : ''}`;
+      say(idx ? ch : ask); $('#ask').onclick = () => say(ask);
+      const cv = $('#pad'), k = devicePixelRatio || 1, box = cv.getBoundingClientRect(), x = cv.getContext('2d');
+      cv.width = box.width * k; cv.height = box.height * k;
+      x.lineWidth = cv.width * .08; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = getComputedStyle(cv).color;
+      const at = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
+      const pass = () => { // 그림판의 4분의 1보다 작게 쓴 것은 안 친다. 단계가 오르면 더 비슷해야 한다.
+        const target = toGrid(inkOf(c => { c.font = '96px Jua, "Malgun Gothic", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ch, 60, 64); }), 120, 120);
+        const g = toGrid(inkOf(c => c.drawImage(cv, 0, 0, 120, 120)), 120, 120);
+        return g && g.span >= .25 && alike(target, g) >= [.65, .7, .8][lv];
+      };
+      let done = false;
+      cv.onpointerdown = e => {
+        if (done) return;
+        cv.setPointerCapture(e.pointerId); x.beginPath(); x.moveTo(...at(e)); x.lineTo(...at(e)); x.stroke();
+        cv.onpointermove = m => { x.lineTo(...at(m)); x.stroke(); };
+      };
+      cv.onpointerup = cv.onpointercancel = () => { // 획을 뗄 때마다 본다. 비슷해지면 바로 통과.
+        cv.onpointermove = null;
+        if (done || !pass()) return;
+        done = true;
+        if (++idx < item.chars.length) { sfx.good(); later(600, step); } // 낱말은 다음 글자로
+        else cheer(`${item.name}! 잘 썼어요`, round);
+      };
+      const wipe = () => x.clearRect(0, 0, cv.width, cv.height);
+      $('#clear').onclick = () => { if (!done) wipe(); };
+      $('#check').onclick = e => { if (done) return; wobble(e.target); say('다시 써 볼까요?'); wipe(); }; // 여기까지 왔으면 아직 안 비슷한 것
+      extra?.bind(round);
+    })();
+  })();
+}
+
 const GAMES = [
   { id: 'balloons', name: '풍선 세기', tag: '숫자', pic: '🎈', start: balloons },
   { id: 'count', name: '몇 개일까', tag: '숫자', pic: '🍎', start: count },
@@ -350,6 +505,9 @@ const GAMES = [
   { id: 'words', name: '이름 찾기', tag: '낱말', pic: '🚗', start: st => quiz(st, find([...ANIMALS, ...FRUITS, ...RIDES, ...BODY])) },
   { id: 'sounds', name: '누구 소리일까', tag: '낱말', pic: '🐮', start: st => quiz(st, sounds) },
   { id: 'match', name: '어울리는 짝', tag: '짝', pic: '🧦', start: st => quiz(st, match) },
+  { id: 'digits', name: '숫자 쓰기', tag: '쓰기', pic: '✏️', start: st => write(st, one(DIGITS, [4, 7, 10])) },
+  { id: 'hangul', name: '한글 쓰기', tag: '쓰기', pic: 'ㄱ', start: st => write(st, one(JAMO, [9, 18, 24])) },
+  { id: 'wordwrite', name: '낱말 쓰기', tag: '쓰기', pic: '📝', start: st => write(st, words, myWords) },
   { id: 'feelings', name: '어떤 얼굴일까', tag: '감정', pic: '😄', start: st => quiz(st, find(FEELINGS)) },
 ];
 
