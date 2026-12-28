@@ -19,7 +19,7 @@
 :root[data-theme="dark"]{
   --paper:#131a2b; --card:#1e2740; --ink:#e8edf7; --line:#33405f; --good:#3fc48e; color-scheme:dark;}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:18px;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
   background-size:28px 28px;display:flex;flex-direction:column;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -55,6 +55,8 @@ main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;a
 .cheer{position:fixed;inset:0;display:grid;place-items:center;font-size:min(50vmin,18rem);line-height:1;animation:pop .5s}
 @keyframes pop{from{transform:scale(.2);opacity:0}}
 .row{display:flex;gap:10px}
+#home{background:linear-gradient(var(--accent),var(--accent)) no-repeat left/0% 100%,var(--card)}
+#home.holding{background-size:100% 100%,auto;transition:background-size 1s linear}
 .opts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
 .opts button{min-width:clamp(110px,26vmin,200px);min-height:clamp(110px,26vmin,200px);padding:10px;font-family:var(--display);
   font-size:clamp(2.6rem,11vmin,5rem);line-height:1.1;box-shadow:4px 4px 0 var(--ink)}
@@ -87,7 +89,8 @@ main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;a
 <header>
   <h1 id="title"></h1>
   <button class="plain" id="sound" aria-pressed="true">소리 켜짐</button>
-  <button class="plain" id="home" hidden>← 놀이 고르기</button>
+  <button class="plain" id="full" hidden>전체 화면</button>
+  <button class="plain" id="home" hidden>← 꾹 눌러 나가기</button>
 </header>
 <main>
   <div id="menu"></div>
@@ -116,12 +119,30 @@ const say = text => { // 브라우저에 한국어 음성이 없으면 조용히
   if (!sound) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = .9; speechSynthesis.speak(u); } catch {}
 };
+let ac;
+function tone(freq, at = 0, dur = .15, vol = .2) {
+  if (!sound) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+  } catch {}
+}
+const sfx = {
+  pop: () => tone(520, 0, .08),
+  good: () => { tone(660); tone(880, .12, .25); },
+  bad: () => tone(180, 0, .2, .15),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, .3)),
+};
 const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-const wobble = b => { b.classList.remove('wobble'); void b.offsetWidth; b.classList.add('wobble'); };
+const wobble = b => { sfx.bad(); b.classList.remove('wobble'); void b.offsetWidth; b.classList.add('wobble'); };
 const hit = e => e.target.closest('button');
 function cheer(text, next) { // 화면을 덮어서 축하하는 동안 다른 곳이 눌리지 않게 한다
-  say(text);
-  const d = Object.assign(document.createElement('div'), { className: 'cheer', textContent: '⭐' });
+  say(text); sfx.win();
+  const d = Object.assign(document.createElement('div'), { className: 'cheer', textContent: ['⭐', '🎉', '🎈', '🌈', '👏'][r(0, 4)] });
   document.body.append(d);
   later(1600, () => { d.remove(); next(); });
 }
@@ -134,7 +155,7 @@ function balloons(st) {
       <div class="field" id="f">${[...Array(n)].map(() => `<button class="balloon" style="--c:${COLORS[r(0, 5)]}" aria-label="풍선"></button>`).join('')}</div>`;
     $('#f').onclick = e => {
       const b = hit(e); if (!b || b.classList.contains('off')) return;
-      b.classList.add('off'); $('#q').textContent = ++c;
+      b.classList.add('off'); sfx.pop(); $('#q').textContent = ++c;
       if (c === n) cheer(`${WORD[c]}! 모두 ${c}개`, round); else say(WORD[c]);
     };
   })();
@@ -149,7 +170,7 @@ function count(st) {
     st.innerHTML = `<p class="ask">몇 개일까요? 하나씩 눌러 세어 봐요</p>
       <div class="field" id="f">${`<button class="pic">${pic}</button>`.repeat(n)}</div>
       <div class="choices" id="c">${[...set].sort((a, b) => a - b).map(k => `<button data-n="${k}">${k}</button>`).join('')}</div>`;
-    $('#f').onclick = e => { const b = hit(e); if (!b || b.disabled) return; b.disabled = true; say(WORD[++counted]); };
+    $('#f').onclick = e => { const b = hit(e); if (!b || b.disabled) return; b.disabled = true; sfx.pop(); say(WORD[++counted]); };
     $('#c').onclick = e => {
       const b = hit(e); if (!b) return;
       if (+b.dataset.n === n) { b.classList.add('right'); wins++; cheer(`${WORD[n]}! 잘했어요`, round); }
@@ -166,7 +187,7 @@ function order(st) {
     $('#f').onclick = e => {
       const b = hit(e); if (!b || b.classList.contains('done')) return;
       if (+b.dataset.n !== want) return wobble(b);
-      b.classList.add('done');
+      b.classList.add('done'); sfx.good();
       if (want === 5) cheer('다섯! 잘했어요', round); else say(WORD[want]);
       want++;
     };
@@ -181,11 +202,11 @@ function pairs(st) {
       <div class="field" id="f" style="max-width:min(100%,600px)">${cards.map((_, i) => `<button data-i="${i}" class="back" aria-label="뒤집힌 카드"></button>`).join('')}</div>`;
     $('#f').onclick = e => {
       const b = hit(e); if (!b || !b.classList.contains('back') || open.length === 2) return;
-      b.className = ''; b.textContent = cards[b.dataset.i][0]; open.push(b);
+      b.className = ''; b.textContent = cards[b.dataset.i][0]; open.push(b); sfx.pop();
       if (open.length < 2) return say(cards[b.dataset.i][1]);
       const [x, y] = open, name = cards[x.dataset.i][1];
       if (name === cards[y.dataset.i][1]) {
-        x.className = y.className = 'done'; open = [];
+        x.className = y.className = 'done'; open = []; sfx.good();
         if (++found === 3) cheer(`${name}! 다 찾았어요`, round); else say(`${name}! 찾았다`);
       } else {
         say(cards[y.dataset.i][1]);
@@ -235,7 +256,7 @@ function jigsaw(st) {
         p.style.transform = '';
         if (off > s * .6) return; // 제자리 근처가 아니면 조각 통으로 돌아간다
         p.style.left = `calc(var(--s)*${x})`; p.style.top = `calc(var(--s)*${y})`;
-        p.classList.add('placed'); $('#jb').append(p);
+        p.classList.add('placed'); $('#jb').append(p); sfx.good();
         if (++placed === cols * rows) cheer(`${name}! 다 맞췄어요`, round); else say('맞았어요');
       };
     };
@@ -312,14 +333,22 @@ function show() {
   document.querySelector('.cheer')?.remove();
   const g = GAMES.find(g => '#' + g.id === location.hash), st = $('#stage');
   $('#menu').hidden = !!g; st.hidden = !g; $('#home').hidden = !g;
+  $('#sound').hidden = !!g; $('#full').hidden = !!g || !document.fullscreenEnabled; // 놀이 중엔 나가기 버튼만 남긴다
   $('#title').innerHTML = g ? g.name : '아기 <mark>숫자</mark> 놀이 상자';
   if (g) return g.start(st);
   st.innerHTML = '';
   $('#menu').innerHTML = GAMES.map(g => `<button class="game" data-id="${g.id}">
     <i>${g.pic}</i><b>${g.name}</b><span class="tag ${g.tag == '숫자' ? 'num' : ''}">${g.tag}</span></button>`).join('');
 }
-$('#menu').onclick = e => { const b = e.target.closest('.game'); if (b) { say(GAMES.find(g => g.id === b.dataset.id).name); location.hash = b.dataset.id; } };
-$('#home').onclick = () => location.hash = '';
+$('#menu').onclick = e => { const b = e.target.closest('.game'); if (b) { sfx.pop(); say(GAMES.find(g => g.id === b.dataset.id).name); location.hash = b.dataset.id; } };
+{ // 나가기는 1초 동안 꾹 눌러야 한다 (아기가 스쳐서 나가지 않게). 키보드로 누르면 바로 나간다.
+  const h = $('#home'), out = () => location.hash = ''; let t;
+  h.onpointerdown = () => { h.classList.add('holding'); t = setTimeout(() => { h.classList.remove('holding'); out(); }, 1000); };
+  h.onpointerup = h.onpointerleave = h.onpointercancel = () => { clearTimeout(t); h.classList.remove('holding'); };
+  h.onclick = e => { if (e.detail === 0) out(); };
+}
+$('#full').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch {} };
+addEventListener('contextmenu', e => e.preventDefault()); // 길게 눌러도 메뉴가 뜨지 않게
 $('#sound').onclick = e => { sound = !sound; if (!sound) try { speechSynthesis.cancel(); } catch {} e.target.textContent = sound ? '소리 켜짐' : '소리 꺼짐'; e.target.setAttribute('aria-pressed', sound); };
 addEventListener('hashchange', show);
 show();
