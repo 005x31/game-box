@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>아기 숫자 놀이 상자</title>
-<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열여덟 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익히고, 숫자, 한글 자음·모음, 낱말을 본보기 옆에 손가락으로 따라 쓰고, 어른이 연습할 낱말을 직접 넣을 수 있다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 잘하면 조금씩 어려워지고, 세 판마다 스티커를 받아 스티커 판에 모은다. 유아 학습 게임, 아기 두뇌 놀이.">
+<meta name="claude:search" content="세 살 전후 아기를 위한 놀이 열여덟 개 모음. 숫자 세기, 그림 퍼즐, 같은 그림 찾기, 색깔, 크기와 양 비교, 분류하기, 위와 아래 같은 위치 말, 규칙 찾기, 낱말, 동물 소리, 어울리는 짝, 감정을 큰 그림 버튼으로 고르며 익히고, 숫자, 한글 자음·모음, 낱말을 글자 모양 길 안에서 손가락으로 따라 쓰고, 어른이 연습할 낱말을 직접 넣을 수 있다. 시간 제한과 점수가 없고 문제와 답을 우리말 소리로 읽어 준다. 잘하면 조금씩 어려워지고, 세 판마다 스티커를 받아 스티커 판에 모은다. 유아 학습 게임, 아기 두뇌 놀이.">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -77,8 +77,7 @@ main{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;a
 @media (orientation:portrait){.write{--p:min(84vw,32vh);flex-direction:column;align-items:center}}
 .model{width:var(--p);height:var(--p);display:grid;place-items:center;font-family:var(--display);font-size:calc(var(--p)*.8);line-height:1;
   background:var(--card);border:3px solid var(--ink);border-radius:18px}
-.pad{position:relative;width:var(--p);height:var(--p);border:3px dashed var(--ink);border-radius:18px;background:var(--card);overflow:hidden}
-.pad .guide{position:absolute;inset:0;width:auto;height:auto;border:0;background:none;opacity:.2}
+.pad{position:relative;width:var(--p);height:var(--p);border:3px dashed var(--ink);border-radius:18px;background:var(--paper);overflow:hidden}
 .pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;color:var(--ink)}
 #prog{font-size:1.3rem;letter-spacing:2px}
 .stickers{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:min(100%,560px)}
@@ -357,23 +356,64 @@ const pattern = () => {
 const sounds = three(SOUNDS, (c, t) => ({ ask: `${t[2]}! 누구일까요?`, opts: c.map(([p, n]) => ({ html: p, label: n, ok: n === t[1] })) }));
 const match = three(MATCH, (c, t) => ({ ask: '무엇이 어울릴까요?', top: t[0], opts: c.map(([, p, n]) => ({ html: p, label: n, ok: n === t[2] })) }));
 
-// ---------- 따라 쓰기 채점: 글자와 쓴 것을 각각 테두리에 맞춰 48×48 칸으로 줄이고, 가는 뼈대만 남겨 겹치는 정도를 본다 ----------
-const GRID = 48;
-function toGrid(ink, w, h) { // ink: 칠해진 점은 1. 크기·위치가 달라도 비교되게 테두리 기준으로 맞춘다
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) {
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-  }
-  if (x1 < 0) return null;
-  const size = Math.max(x1 - x0, y1 - y0) + 1, ox = (x0 + x1 + 1 - size) / 2, oy = (y0 + y1 + 1 - size) / 2, g = new Uint8Array(GRID * GRID);
-  for (let v = 1; v < GRID - 1; v++) for (let u = 1; u < GRID - 1; u++) { // 가장자리 한 칸은 비워 둔다 (뼈대 계산용)
-    const x = ox + (u - .5) / (GRID - 2) * size | 0, y = oy + (v - .5) / (GRID - 2) * size | 0;
-    if (x >= 0 && x < w && y >= 0 && y < h && ink[y * w + x]) g[v * GRID + u] = 1;
-  }
-  thin(g);
-  g.span = size / Math.max(w, h); // 그림판에서 차지하는 크기 (점 하나만 찍고 통과하지 못하게)
-  return g;
+// ---------- 따라 쓰기 길: 글자를 획의 가운데 선으로 적어 두고, 그 선을 굵게 그린 '길' 안에서 쓰면 통과 ----------
+// 획은 0~100 네모 안의 SVG 선. 글자를 만들 때 자리(상자)에 맞춰 줄인다.
+const PATHS = {
+  0: 'M50 0A50 50 0 0 0 50 100A50 50 0 0 0 50 0', 1: 'M50 0V100', 2: 'M5 28C5 -10 95 -10 95 28C95 55 40 70 2 100H100',
+  3: 'M5 12C30 -10 90 -5 90 25C90 45 65 48 40 48C70 48 100 55 100 74C100 108 25 108 0 84', 4: 'M45 0L0 66H100M72 38V100',
+  5: 'M90 0H18L10 45C40 30 100 35 100 68C100 108 25 110 0 86', 6: 'M75 0C30 15 0 45 0 70C0 110 100 110 100 70C100 35 15 35 2 62',
+  7: 'M0 0H100C70 35 45 65 40 100', 8: 'M50 48C-5 44 -5 0 50 0C105 0 105 44 50 48C-15 52 -15 100 50 100C115 100 115 52 50 48',
+  9: 'M96 28C90 -10 0 -10 0 28C0 64 88 64 96 28C98 60 92 85 80 100',
+  ㄱ: 'M0 0H100V100', ㄴ: 'M0 0V100H100', ㄷ: 'M100 0H0V100H100', ㄹ: 'M0 0H100V50H0V100H100', ㅁ: 'M0 0V100H100V0H0',
+  ㅂ: 'M0 0V100M100 0V100M0 50H100M0 100H100', ㅅ: 'M50 0C50 45 30 80 0 100M50 30C58 65 78 88 100 100', ㅇ: 'M50 0A50 50 0 0 0 50 100A50 50 0 0 0 50 0',
+  ㅈ: 'M0 0H100M50 0C50 45 30 80 0 100M50 30C58 65 78 88 100 100', ㅊ: 'M30 0H70M0 34H100M50 34C50 62 30 85 0 100M50 55C58 78 78 92 100 100',
+  ㅋ: 'M0 0H100V100M0 50H100', ㅌ: 'M100 0H0V100H100M0 50H100', ㅍ: 'M0 0H100M30 0V100M70 0V100M0 100H100',
+  ㅎ: 'M30 0H70M0 32H100M50 56A32 22 0 0 0 50 100A32 22 0 0 0 50 56',
+  ㅏ: 'M20 0V100M20 50H100', ㅑ: 'M20 0V100M20 33H100M20 67H100', ㅓ: 'M80 0V100M0 50H80', ㅕ: 'M80 0V100M0 33H80M0 67H80', ㅣ: 'M50 0V100',
+  ㅐ: 'M5 0V100M95 0V100M5 50H95', ㅒ: 'M5 0V100M95 0V100M5 33H95M5 67H95', ㅔ: 'M50 0V100M100 0V100M0 50H50', ㅖ: 'M50 0V100M100 0V100M0 33H50M0 67H50',
+  ㅗ: 'M50 0V100M0 100H100', ㅛ: 'M30 0V100M70 0V100M0 100H100', ㅜ: 'M0 0H100M50 0V100', ㅠ: 'M0 0H100M30 0V100M70 0V100', ㅡ: 'M0 50H100',
+};
+const PAIR = { ㄲ: 'ㄱㄱ', ㄸ: 'ㄷㄷ', ㅃ: 'ㅂㅂ', ㅆ: 'ㅅㅅ', ㅉ: 'ㅈㅈ', ㄳ: 'ㄱㅅ', ㄵ: 'ㄴㅈ', ㄶ: 'ㄴㅎ', ㄺ: 'ㄹㄱ', ㄻ: 'ㄹㅁ', ㄼ: 'ㄹㅂ', ㄽ: 'ㄹㅅ', ㄾ: 'ㄹㅌ', ㄿ: 'ㄹㅍ', ㅀ: 'ㄹㅎ', ㅄ: 'ㅂㅅ',
+  ㅘ: 'ㅗㅏ', ㅙ: 'ㅗㅐ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅞ: 'ㅜㅔ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ' };
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+const FLAT = 'ㅗㅛㅜㅠㅡ', isVowel = c => c >= 'ㅏ' && c <= 'ㅣ';
+function strokes(d, [x0, y0, x1, y1]) { // 선을 상자에 맞춰 줄이고, 획마다 촘촘한 점들로 바꾼다
+  return d.split('M').slice(1).map(m => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('d', 'M' + m);
+    const len = el.getTotalLength(), n = Math.ceil(len);
+    return Array.from({ length: n + 1 }, (_, i) => { const p = el.getPointAtLength(len * i / n); return [x0 + p.x / 100 * (x1 - x0), y0 + p.y / 100 * (y1 - y0)]; });
+  });
 }
+function road(ch) { // 글자 → { lines: 획마다 점들(0~100), w: 단계마다 길 반지름 }
+  const wide = [11, 9.5, 8], mid = [7.5, 6.5, 5.8], slim = [5.6, 5.1, 4.6];
+  const put = (c, [a, b, x, y]) => { // 쌍자음·겹받침은 반씩 나란히
+    const two = PAIR[c]; if (!two) return strokes(PATHS[c], [a, b, x, y]);
+    const w = (x - a - 12) / 2; return [...strokes(PATHS[two[0]], [a, b, a + w, y]), ...strokes(PATHS[two[1]], [x - w, b, x, y])];
+  };
+  if (ch >= '0' && ch <= '9') return { lines: put(ch, [26, 15, 74, 85]), w: wide };
+  if (PATHS[ch]) return { lines: put(ch, !isVowel(ch) ? [21, 21, 79, 79] : FLAT.includes(ch) ? [15, 34, 85, 66] : [30, 15, 70, 85]), w: wide };
+  const code = ch.charCodeAt(0) - 0xac00;
+  if (code >= 0 && code < 11172 || PAIR[ch]) {
+    const solo = !!PAIR[ch], cho = solo ? isVowel(ch) ? '' : ch : CHO[code / 588 | 0], v = solo ? isVowel(ch) ? ch : '' : JUNG[(code % 588) / 28 | 0], jong = solo ? '' : JONG[code % 28].trim();
+    if (!v) return { lines: put(cho, [14, 26, 86, 74]), w: mid };
+    const [flat, tall] = PAIR[v] ?? (FLAT.includes(v) ? [v] : [, v]), dbl = !!PAIR[cho], f = !!jong, lines = [];
+    const box = flat && tall ? (f ? [12, 9, 54, 27] : [14, 12, 52, 42]) : flat ? (f ? [26, 8, 74, 28] : [26, 11, 74, 43]) : f ? [11, 10, dbl ? 56 : 50, 46] : [11, 24, dbl ? 56 : 50, 74];
+    if (cho) lines.push(...put(cho, box));
+    if (flat) lines.push(...put(flat, tall ? (f ? [9, 40, 58, 51] : [9, 58, 58, 74]) : f ? [10, 41, 90, 54] : [10, 61, 90, 84]));
+    if (tall) lines.push(...put(tall, [flat ? 71 : dbl ? 70 : 65, f ? 8 : 10, 91, f ? 54 : 90]));
+    if (f) lines.push(...put(jong, [PAIR[jong] ? 18 : 27, 69, PAIR[jong] ? 86 : 77, 92]));
+    return { lines, w: dbl || f || flat && tall ? slim : mid };
+  }
+  // 그 밖(영어)은 글꼴 글자를 가는 뼈대로 깎아서 길을 만든다
+  const c = Object.assign(document.createElement('canvas'), { width: GRID, height: GRID }), x = c.getContext('2d'), g = new Uint8Array(GRID * GRID), pts = [];
+  x.font = '38px Jua, "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, GRID / 2, GRID / 2);
+  const d = x.getImageData(0, 0, GRID, GRID).data;
+  for (let i = 0; i < g.length; i++) g[i] = d[i * 4 + 3] > 100;
+  thin(g);
+  g.forEach((v, i) => v && pts.push([(i % GRID + .5) / GRID * 100, ((i / GRID | 0) + .5) / GRID * 100]));
+  return { lines: [pts], w: mid };
+}
+const GRID = 48;
 function thin(g) { // 굵은 선을 한 칸 두께 뼈대로 깎는다 (Zhang-Suen 방법). 선 굵기가 달라도 같은 모양이면 같게 보려고.
   const N = GRID, at = (x, y) => g[y * N + x];
   for (let changed = true; changed;) {
@@ -391,30 +431,10 @@ function thin(g) { // 굵은 선을 한 칸 두께 뼈대로 깎는다 (Zhang-Su
     }
   }
 }
-function near(a, b, d) { // a의 칸 가운데, d칸 안에 b의 칸이 있는 비율
-  let n = 0, hit = 0;
-  for (let i = 0; i < a.length; i++) if (a[i]) {
-    n++;
-    const x = i % GRID, y = i / GRID | 0;
-    look: for (let v = Math.max(0, y - d); v <= Math.min(GRID - 1, y + d); v++)
-      for (let u = Math.max(0, x - d); u <= Math.min(GRID - 1, x + d); u++) if (b[v * GRID + u]) { hit++; break look; }
-  }
-  return n ? hit / n : 0;
-}
-// 본보기를 얼마나 덮었는지와, 쓴 것이 본보기에서 얼마나 안 벗어났는지 중 낮은 쪽이 점수 (0~1)
-const alike = (target, drawn, d = 4) => target && drawn ? Math.min(near(target, drawn, d), near(drawn, target, d)) : 0;
-
 const DIGITS = [['1', '일'], ['7', '칠'], ['0', '영'], ['4', '사'], ['2', '이'], ['3', '삼'], ['5', '오'], ['6', '육'], ['9', '구'], ['8', '팔']]; // 쉬운 것부터
 const JAMO = [['ㅣ', '이'], ['ㅡ', '으'], ['ㄱ', '기역'], ['ㄴ', '니은'], ['ㅇ', '이응'], ['ㅏ', '아'], ['ㅗ', '오'], ['ㅜ', '우'], ['ㅓ', '어'],
   ['ㄷ', '디귿'], ['ㅁ', '미음'], ['ㅅ', '시옷'], ['ㅈ', '지읒'], ['ㅋ', '키읔'], ['ㅑ', '야'], ['ㅕ', '여'], ['ㅛ', '요'], ['ㅠ', '유'],
   ['ㄹ', '리을'], ['ㅂ', '비읍'], ['ㅊ', '치읓'], ['ㅌ', '티읕'], ['ㅍ', '피읖'], ['ㅎ', '히읗']];
-function inkOf(draw) { // 그림을 120×120 으로 옮겨, 칠해진 점을 1로 돌려준다
-  const c = Object.assign(document.createElement('canvas'), { width: 120, height: 120 }), x = c.getContext('2d', { willReadFrequently: true });
-  draw(x);
-  const d = x.getImageData(0, 0, 120, 120).data, ink = new Uint8Array(14400);
-  for (let i = 0; i < 14400; i++) ink[i] = d[i * 4 + 3] > 100;
-  return ink;
-}
 const WORDS = [['나무', '🌳'], ['우유', '🥛'], ['아기', '👶'], ['포도', '🍇'], ['바다', '🌊'], ['나비', '🦋'], ['모자', '🧢'], ['사자', '🦁'], ['오이', '🥒'], ['기차', '🚂'],
   ['토끼', '🐰'], ['사과', '🍎'], ['엄마', '👩'], ['아빠', '👨'], ['딸기', '🍓'], ['수박', '🍉'], ['별', '⭐'], ['곰', '🐻'],
   ['강아지', '🐶'], ['고양이', '🐱'], ['자동차', '🚗'], ['바나나', '🍌'], ['코끼리', '🐘'], ['할머니', '👵']]; // 쉬운 것부터
@@ -453,38 +473,64 @@ function write(st, make, extra) { // make(단계) → { chars: 차례로 쓸 글
     let idx = 0;
     (function step() {
       const ch = item.chars[idx], ask = `${item.name}! ${many ? '한 글자씩 ' : ''}따라 써 봐요`;
-      try { document.fonts.load('96px Jua', ch); } catch {} // 채점에 쓸 글꼴을 미리 받아 둔다
+      try { document.fonts.load('96px Jua', ch); } catch {} // 영어 길을 만들 글꼴을 미리 받아 둔다
       st.innerHTML = `<button class="plain ask" id="ask">🔊 ${ask}</button>
         ${many ? `<div class="word">${item.pic ?? ''}${item.chars.map((c, i) => `<span class="${i < idx ? 'done' : i === idx ? 'now' : ''}">${c}</span>`).join('')}</div>` : ''}
         <div class="write"><div class="model">${ch}</div>
-        <div class="pad"><div class="model guide" ${lv ? 'hidden' : ''}>${ch}</div><canvas id="pad" aria-label="여기에 손가락으로 써요"></canvas></div></div>
-        <div class="row"><button class="plain" id="clear">지우기</button><button class="plain go" id="check">다 썼어요</button></div>${extra ? extra.html() : ''}`;
+        <div class="pad"><canvas id="road"></canvas><canvas id="pad" aria-label="여기에 손가락으로 써요"></canvas></div></div>
+        <div class="row"><button class="plain" id="clear">지우기</button></div>${extra ? extra.html() : ''}`;
       say(idx ? ch : ask); $('#ask').onclick = () => say(ask);
-      const cv = $('#pad'), k = devicePixelRatio || 1, box = cv.getBoundingClientRect(), x = cv.getContext('2d');
-      cv.width = box.width * k; cv.height = box.height * k;
-      x.lineWidth = cv.width * .08; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = getComputedStyle(cv).color;
-      const at = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
-      const pass = () => { // 그림판의 4분의 1보다 작게 쓴 것은 안 친다. 단계가 오르면 더 비슷해야 한다.
-        const target = toGrid(inkOf(c => { c.font = '96px Jua, "Malgun Gothic", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ch, 60, 64); }), 120, 120);
-        const g = toGrid(inkOf(c => c.drawImage(cv, 0, 0, 120, 120)), 120, 120);
-        return g && g.span >= .25 && alike(target, g) >= [.65, .7, .8][lv];
+      const cv = $('#pad'), rd = $('#road'), size = Math.round(cv.getBoundingClientRect().width * (devicePixelRatio || 1));
+      for (const c of [cv, rd]) { c.width = c.height = size; c.getContext('2d').scale(size / 100, size / 100); } // 두 그림판 모두 0~100 좌표로 쓴다
+      const x = cv.getContext('2d'), y = rd.getContext('2d'), css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n);
+      const { lines, w } = road(ch), R = w[lv], slack = R * [1.3, 1.15, 1][lv]; // slack: 선 밖으로 이만큼까지는 봐준다
+      const dots = lines.flatMap((l, n) => l.map(([a, b]) => ({ a, b, n, on: false }))); // on: 손가락이 지나간 곳
+      const paint = (list, rad, color) => { y.fillStyle = color; y.beginPath(); for (const d of list) { y.moveTo(d.a + rad, d.b); y.arc(d.a, d.b, rad, 0, 7); } y.fill(); };
+      const drawRoad = () => { y.clearRect(0, 0, 100, 100); paint(dots, R + 1, col('--ink')); paint(dots, R, col('--card')); paint(dots.filter(d => d.on), R, col('--accent')); };
+      const gap = (d, [ax, ay], [bx, by]) => { // 점에서 손가락이 움직인 선까지의 거리
+        const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((d.a - ax) * vx + (d.b - ay) * vy) / (vx * vx + vy * vy || 1)));
+        return Math.hypot(d.a - ax - t * vx, d.b - ay - t * vy);
       };
-      let done = false;
+      const inRoad = p => dots.some(d => Math.hypot(d.a - p[0], d.b - p[1]) <= slack);
+      const at = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 100, (e.clientY - b.top) / b.height * 100]; };
+      let done = false, kept = [], pen = null; // kept: 통과한 획들, pen: 지금 긋는 획
+      const ink = () => {
+        x.clearRect(0, 0, 100, 100); x.lineCap = x.lineJoin = 'round';
+        // 노란 테를 먼저 깔아서, 어두운 화면에서 길 밖으로 나간 글씨도 보이게 한다
+        for (const [wide, color] of [[1.3, '--accent'], [.9, '--on-accent']]) for (const s of pen ? [...kept, pen.pts] : kept) {
+          x.lineWidth = R * wide; x.strokeStyle = col(color);
+          x.beginPath(); x.moveTo(...s[0]); s.forEach(p => x.lineTo(...p)); x.stroke(); }
+      };
+      const move = p => { // 움직인 만큼을 1칸씩 나눠, 길 안과 밖의 길이를 잰다
+        const q = pen.pts.at(-1), len = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.ceil(len);
+        for (let i = 1; i <= n; i++) if (!inRoad([q[0] + (p[0] - q[0]) * i / n, q[1] + (p[1] - q[1]) * i / n])) pen.out += len / n;
+        pen.len += len; pen.pts.push(p);
+        const fresh = dots.filter(d => !d.on && gap(d, q, p) <= R);
+        fresh.forEach(d => { d.on = true; pen.lit.push(d); }); paint(fresh, R, col('--accent'));
+        ink();
+      };
+      const full = () => lines.every((l, n) => { const mine = dots.filter(d => d.n === n); return mine.filter(d => d.on).length >= mine.length * [.8, .85, .9][lv]; }); // 획마다 거의 끝까지 지나갔는지
       cv.onpointerdown = e => {
-        if (done) return;
-        cv.setPointerCapture(e.pointerId); x.beginPath(); x.moveTo(...at(e)); x.lineTo(...at(e)); x.stroke();
-        cv.onpointermove = m => { x.lineTo(...at(m)); x.stroke(); };
+        if (done || pen) return; // 손바닥이 같이 닿아도 처음 손가락만 본다
+        cv.setPointerCapture(e.pointerId); pen = { id: e.pointerId, pts: [at(e)], lit: [], len: 0, out: 0 }; move(at(e));
       };
-      cv.onpointerup = cv.onpointercancel = () => { // 획을 뗄 때마다 본다. 비슷해지면 바로 통과.
-        cv.onpointermove = null;
-        if (done || !pass()) return;
+      cv.onpointermove = e => { if (pen?.id === e.pointerId) move(at(e)); };
+      cv.onpointerup = cv.onpointercancel = e => {
+        if (pen?.id !== e.pointerId) return;
+        const s = pen, start = inRoad(s.pts[0]); pen = null;
+        if (s.len ? s.out > s.len * [.3, .25, .2][lv] : !start) { // 길을 많이 벗어난 획만 지운다. 앞에 잘 쓴 획은 남는다.
+          s.lit.forEach(d => d.on = false); drawRoad(); ink();
+          if (s.len > 10) { wobble(cv.parentElement); say('길 안에서 써 볼까요?'); } // 살짝 스친 것은 틀린 것으로 안 친다
+          return;
+        }
+        kept.push(s.pts);
+        if (!full()) return;
         done = true;
         if (++idx < item.chars.length) { sfx.good(); later(600, step); } // 낱말은 다음 글자로
         else cheer(`${item.name}! 잘 썼어요`, round);
       };
-      const wipe = () => x.clearRect(0, 0, cv.width, cv.height);
-      $('#clear').onclick = () => { if (!done) wipe(); };
-      $('#check').onclick = e => { if (done) return; wobble(e.target); say('다시 써 볼까요?'); wipe(); }; // 여기까지 왔으면 아직 안 비슷한 것
+      $('#clear').onclick = () => { if (done) return; kept = []; pen = null; dots.forEach(d => d.on = false); drawRoad(); ink(); };
+      drawRoad();
       extra?.bind(round);
     })();
   })();
